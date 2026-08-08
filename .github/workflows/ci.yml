@@ -106,24 +106,35 @@ jobs:
         working-directory: frontend
         run: pnpm run test
 
+      - name: Dependency review
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: high
+
       # Backend lint and test
       - name: Backend - Download dependencies
         working-directory: backend
         run: go mod download
-        continue-on-error: true
+
+      - name: Backend - Generate installer assets
+        working-directory: backend
+        run: go generate ./cmd/installer/files
 
       - name: Backend - Lint
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.12.2
           working-directory: backend
-          args: --timeout=5m --issues-exit-code=0
-        continue-on-error: true
+          args: --timeout=5m
+
+      - name: Backend - Vet
+        working-directory: backend
+        run: go vet ./...
 
       - name: Backend - Test
         working-directory: backend
         run: go test ./... -v
-        continue-on-error: true
 
       - name: Backend - Test Build
         working-directory: backend
@@ -154,7 +165,6 @@ jobs:
           # Build for ARM64
           GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "$LDFLAGS" -o /tmp/pentagi-arm64 ./cmd/pentagi
           echo "✓ Successfully built for linux/arm64"
-        continue-on-error: true
 
   docker-build:
     needs: lint-and-test
